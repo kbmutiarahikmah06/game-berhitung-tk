@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Game Berhitung TK (Binatang)</title>
+<style>
+  body{margin:0;background:linear-gradient(180deg,#bfe6c7 0%, #9fd9b1 60%);font-family:'Nunito',sans-serif;display:flex;justify-content:center;align-items:center;height:100vh}
+  .game-wrap{width:100%;max-width:1000px;background:rgba(255,255,255,0.85);border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,0.15);overflow:hidden}
+  header{display:flex;align-items:center;gap:16px;padding:14px 20px;background:linear-gradient(90deg,rgba(255,255,255,0.7),rgba(255,255,255,0.5));}
+  .logo{width:72px;height:72px;border-radius:12px;background:linear-gradient(180deg,#3aa76d,#2f7a4c);display:flex;align-items:center;justify-content:center;color:white;font-weight:800;font-size:28px;box-shadow:inset 0 -4px 8px rgba(0,0,0,0.15)}
+  h1{margin:0;font-size:20px;color:#0b3b2e}
+  p.sub{margin:0;color:#24523a;opacity:0.9}
+  .main{display:grid;grid-template-columns:1fr 360px;gap:20px;padding:22px}
+  .stage{background:linear-gradient(180deg,#e9f7ee,#f7fff8);border-radius:12px;padding:18px;min-height:420px;position:relative}
+  .controls{display:flex;align-items:center;gap:12px;margin-bottom:12px;z-index:2;position:relative}
+  button.playBtn{background:#ffb703;border:none;padding:10px 14px;border-radius:10px;font-weight:700;cursor:pointer}
+  .task{font-size:18px;color:#0b3b2e;margin-bottom:8px;position:relative;z-index:2}
+  .animals{display:flex;flex-wrap:wrap;gap:8px;position:relative;z-index:2}
+  .animal{width:96px;height:96px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 12px rgba(0,0,0,0.08);font-weight:700;object-fit:contain;}
+  .animal img{width:90%;height:90%;object-fit:contain;}
+  .panel{background:#fffdf6;border-radius:12px;padding:12px;box-shadow:0 6px 12px rgba(0,0,0,0.03);}
+  .numbers{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+  .num{padding:12px;border-radius:8px;background:linear-gradient(180deg,#fff,#fffefc);text-align:center;font-size:18px;cursor:pointer;border:2px solid transparent}
+  .num.correct{border-color:green;background:linear-gradient(180deg,#ddffea,#eafff1)}
+  .num.wrong{border-color:#f04;background:linear-gradient(180deg,#ffdede,#fff0f0)}
+  .score{margin-top:12px;font-weight:800;color:#0b3b2e}
+</style>
+</head>
+<body>
+<div class="game-wrap">
+<header>
+  <div class="logo">TK</div>
+  <div>
+    <h1>Game Berhitung 1–10 — Tema Binatang</h1>
+    <p class="sub">Hitung binatang dan pilih angka yang benar.</p>
+  </div>
+</header>
+<div class="main">
+  <section class="stage">
+    <div class="controls">
+      <button class="playBtn" id="toggleAmbient">🔊 Suasana Hutan: Nyala</button>
+      <div style="flex:1"></div>
+      <button id="nextBtn">Soal Baru ▶</button>
+    </div>
+    <div class="task" id="taskText">Berapa banyak binatang?</div>
+    <div class="animals" id="animalsContainer" aria-live="polite"></div>
+  </section>
+  <aside class="panel">
+    <h3>Pilih Jawaban</h3>
+    <div class="numbers" id="numbers"></div>
+    <div class="score" id="score">Skor: 0 | Benar: 0 | Salah: 0</div>
+  </aside>
+</div>
+</div>
+
+<!-- Audio benar salah -->
+<audio id="audioBenar" src="https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg" preload="auto"></audio>
+<audio id="audioSalah" src="https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg" preload="auto"></audio>
+<!-- Audio backsound -->
+<audio id="audioBacksound" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_forest.mp3?filename=forest-nature-sound-ambient-110123.mp3" preload="auto" loop></audio>
+
+<script>
+const animalsList = [
+  {src:'https://cdn-icons-png.flaticon.com/512/1998/1998627.png', name:'anjing'},
+  {src:'https://cdn-icons-png.flaticon.com/512/616/616408.png', name:'anjing'},
+  {src:'https://cdn-icons-png.flaticon.com/512/616/616555.png', name:'kelinci'},
+  {src:'https://cdn-icons-png.flaticon.com/512/616/616488.png', name:'cicak'},
+  {src:'https://cdn-icons-png.flaticon.com/512/1998/1998610.png', name:'sapi'},
+  {src:'https://cdn-icons-png.flaticon.com/512/616/616459.png', name:'bulan'}
+];
+const animalsContainer=document.getElementById('animalsContainer');
+const taskText=document.getElementById('taskText');
+const numbersDiv=document.getElementById('numbers');
+const scoreEl=document.getElementById('score');
+const nextBtn=document.getElementById('nextBtn');
+const audioBenar=document.getElementById('audioBenar');
+const audioSalah=document.getElementById('audioSalah');
+const audioBacksound=document.getElementById('audioBacksound');
+
+// otomatis mulai backsound setelah interaksi
+window.addEventListener('click',()=>{
+  if(audioBacksound.paused){
+    audioBacksound.play();
+  }
+});
+
+audioBacksound.volume=0.4;
+
+let currentAnswer=0;let score=0,correct=0,wrong=0;let questionNumber=0;const totalQuestions=10;
+
+for(let i=1;i<=10;i++){
+  const b=document.createElement('button');
+  b.className='num';
+  b.innerText=i;
+  b.dataset.val=i;
+  b.addEventListener('click',onNumberClick);
+  numbersDiv.appendChild(b)
+}
+
+document.getElementById('toggleAmbient').addEventListener('click',()=>{
+  if(audioBacksound.paused){
+    audioBacksound.play();
+    document.getElementById('toggleAmbient').textContent='🔊 Suasana Hutan: Nyala';
+  }else{
+    audioBacksound.pause();
+    document.getElementById('toggleAmbient').textContent='🔇 Suasana Hutan: Mati';
+  }
+});
+
+function onNumberClick(e){
+  const val=Number(e.currentTarget.dataset.val);
+  document.querySelectorAll('.num').forEach(x=>x.classList.remove('correct','wrong'));
+  if(val===currentAnswer){
+    e.currentTarget.classList.add('correct');
+    score+=10;correct++;
+    audioBenar.currentTime=0;audioBenar.play();
+  }else{
+    e.currentTarget.classList.add('wrong');
+    score-=2;wrong++;
+    audioSalah.currentTime=0;audioSalah.play();
+  }
+  updateScore()
+}
+
+function updateScore(){scoreEl.textContent=`Skor: ${score} | Benar: ${correct} | Salah: ${wrong}`}
+
+function newQuestion(){
+  if(questionNumber>=totalQuestions){
+    animalsContainer.innerHTML='';
+    taskText.textContent=`Selesai 🎉 Anda telah menjawab ${totalQuestions} soal! Skor akhir: ${score}`;
+    return
+  }
+  questionNumber++;
+  animalsContainer.innerHTML='';
+  const count=Math.floor(Math.random()*10)+1;
+  currentAnswer=count;
+  const idx=Math.floor(Math.random()*animalsList.length);
+  const {src,name}=animalsList[idx];
+  taskText.textContent=`Soal ${questionNumber} dari ${totalQuestions}: Berapa ${name}?`;
+  for(let i=0;i<count;i++){
+    const wrapper=document.createElement('div');
+    wrapper.className='animal';
+    const img=document.createElement('img');
+    img.src=src;img.alt=name;
+    wrapper.appendChild(img);
+    animalsContainer.appendChild(wrapper)
+  }
+  document.querySelectorAll('.num').forEach(x=>x.classList.remove('correct','wrong'))
+}
+
+nextBtn.addEventListener('click',()=>{newQuestion()});
+newQuestion();updateScore();
+</script>
+</body>
+</html>
